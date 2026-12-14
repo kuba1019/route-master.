@@ -219,6 +219,43 @@
   }catch(e){status('Wykrywanie krawędzi nie powiodło się. Wykonuję skan z ramki…');processing=true;fallbackCapture()}
  };
  $('rescan').onclick=()=>{processing=false;$('scanResult').hidden=true;$('scanProgress').textContent='';$('assignmentRaw').value='';$('assignmentStops').value='';$('assignmentParts').value='';start()};
- $('saveAssignment').onclick=async()=>{const token=localStorage.getItem(tokenKey)||'',date=$('assignmentDate').value,startAddress=$('assignmentStart').value.trim(),stops=$('assignmentStops').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),rawText=$('assignmentRaw').value.trim(),partLines=$('assignmentParts').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const manifest=partLines.map(line=>{const c=line.split('|').map(x=>x.trim());return{customer_or_address:c[0]||null,description:c[1]||line,catalog_number:c[2]||null,quantity:c[3]&&/^\d+(?:[,.]\d+)?$/.test(c[3])?Number(c[3].replace(',','.')):null,raw_line:line}});if(!token){$('scanProgress').textContent='Zaloguj się, aby zapisać trasę.';return}if(!date||!startAddress||!stops.length){$('scanProgress').textContent='Uzupełnij datę, adres startowy i przynajmniej jeden adres.';return}if(stops.length>25){$('scanProgress').textContent='Jedna trasa może zawierać maksymalnie 25 przystanków.';return}const btn=$('saveAssignment');btn.disabled=true;try{$('scanProgress').textContent='Układam trasę według odległości drogowych…';document.getElementById('start').value=startAddress;document.getElementById('end').value='';document.getElementById('stops').innerHTML='';stops.forEach(address=>{const row=document.createElement('div'),input=document.createElement('input'),remove=document.createElement('button');row.className='stop';input.placeholder='Adres klienta';input.value=address;remove.className='remove';remove.textContent='×';remove.onclick=()=>row.remove();row.append(input,remove);document.getElementById('stops').append(row)});if(typeof window.ROUTE_MASTER_PLAN!=='function')throw new Error('Planer nie jest gotowy. Odśwież stronę.');const ok=await window.ROUTE_MASTER_PLAN();if(ok!==true)throw new Error('Planowanie nie powiodło się. Popraw adresy.');const planned=window.ROUTE_MASTER_CURRENT;if(!planned?.all?.length||!planned.route)throw new Error('Brak świeżego wyniku planowania.');const optimized=planned.all.slice(1,-1).map(p=>p.name);const response=await fetch(API+'/api/routes',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({name:'Asygnata — '+date,start_address:planned.all[0].name,end_address:planned.all[planned.all.length-1].name===planned.all[0].name?null:planned.all[planned.all.length-1].name,stops:optimized,service_date:date,manifest,assignment_text:rawText})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||'Nie udało się zapisać trasy.');$('scanProgress').textContent='Gotowe. Zapisano trasę na '+date+'. Przystanki: '+optimized.length+', pozycji wykazu: '+manifest.length+'.';window.scrollTo({top:document.getElementById('map').getBoundingClientRect().top+window.scrollY-90,behavior:'smooth'})}catch(e){$('scanProgress').textContent=e.message||'Wystąpił błąd.'}finally{btn.disabled=false}};
+ $('saveAssignment').onclick=async()=>{
+  const token=localStorage.getItem(tokenKey)||'',date=$('assignmentDate').value;
+  const startField=$('assignmentStart'),stops=$('assignmentStops').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const rawText=$('assignmentRaw').value.trim(),partLines=$('assignmentParts').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const manifest=partLines.map(line=>{const c=line.split('|').map(x=>x.trim());return{customer_or_address:c[0]||null,description:c[1]||line,catalog_number:c[2]||null,quantity:c[3]&&/^\d+(?:[,.]\d+)?$/.test(c[3])?Number(c[3].replace(',','.')):null,raw_line:line}});
+  if(!date||!stops.length){$('scanProgress').textContent='Wpisz datę i co najmniej jeden poprawny adres dostawy z asygnaty.';return}
+  if(stops.length>25){$('scanProgress').textContent='Jedna trasa może zawierać maksymalnie 25 przystanków.';return}
+  const btn=$('saveAssignment');btn.disabled=true;
+  try{
+   $('scanProgress').textContent='Ustalam punkt startowy…';
+   let startAddress=startField.value.trim();
+   if(!startAddress){
+    if(typeof window.RM_GET_GPS!=='function')throw new Error('Moduł GPS nie jest gotowy. Odśwież stronę.');
+    const pos=await window.RM_GET_GPS();
+    const address=await window.RM_REVERSE_GPS(pos);
+    if(!address)throw new Error('GPS działa, ale nie udało się ustalić adresu startowego. Wpisz adres magazynu ręcznie.');
+    startAddress=address;startField.value=address;window.RM_GPS_ADDRESS=address;
+   }
+   document.getElementById('start').value=startAddress;document.getElementById('end').value='';
+   document.getElementById('stops').innerHTML='';
+   stops.forEach(address=>{const row=document.createElement('div'),input=document.createElement('input'),remove=document.createElement('button');row.className='stop';input.placeholder='Adres klienta';input.value=address;remove.className='remove';remove.textContent='×';remove.onclick=()=>row.remove();row.append(input,remove);document.getElementById('stops').append(row)});
+   $('scanProgress').textContent='Wyznaczam trasę z adresów asygnaty…';
+   if(typeof window.ROUTE_MASTER_PLAN!=='function')throw new Error('Planer nie jest gotowy. Odśwież stronę.');
+   const ok=await window.ROUTE_MASTER_PLAN();
+   if(ok!==true)throw new Error('Nie udało się wyznaczyć trasy. Sprawdź każdy adres dostawy i dodaj kod pocztowy oraz miejscowość.');
+   const planned=window.ROUTE_MASTER_CURRENT;
+   if(!planned?.all?.length||!planned.route)throw new Error('Brak wyniku planowania trasy.');
+   const optimized=planned.all.slice(1,-1).map(p=>p.name);
+   if(!token){$('scanProgress').textContent='Trasa została obliczona i pokazana na mapie. Zaloguj się, jeśli chcesz zapisać ją na koncie.';document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});return}
+   $('scanProgress').textContent='Trasa obliczona. Zapisuję ją na koncie…';
+   const response=await fetch(API+'/api/routes',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({name:'Asygnata — '+date,start_address:planned.all[0].name,end_address:planned.all[planned.all.length-1].name===planned.all[0].name?null:planned.all[planned.all.length-1].name,stops:optimized,service_date:date,manifest,assignment_text:rawText})});
+   let data={};try{data=await response.json()}catch{}
+   if(!response.ok)throw new Error(data.error||'Trasa została obliczona, ale nie udało się jej zapisać na koncie.');
+   $('scanProgress').textContent='Gotowe. Trasa obliczona i zapisana. Przystanki: '+optimized.length+', pozycji wykazu: '+manifest.length+'.';
+   window.scrollTo({top:document.getElementById('map').getBoundingClientRect().top+window.scrollY-90,behavior:'smooth'});
+  }catch(e){$('scanProgress').textContent=e.message||'Wystąpił błąd podczas układania trasy.'}
+  finally{btn.disabled=false}
+ };
  window.addEventListener('pagehide',stop);
 })();
