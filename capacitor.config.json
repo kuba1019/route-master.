@@ -1,0 +1,13 @@
+{
+  "appId": "pl.routemaster.driver",
+  "appName": "ROUTE MASTER",
+  "webDir": "www",
+  "server": {
+    "url": "https://route-master-0j2d.onrender.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "route-master-0j2d.onrender.com",
+      "route-master-api.onrender.com"
+    ]
+  }
+}
