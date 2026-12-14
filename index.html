@@ -142,7 +142,7 @@ $('clear').onclick=()=>{ $('start').value='';$('end').value='';$('stops').innerH
    if(mode==='register')body.fullName=$('authName').value.trim();
    const data=await request('/api/auth/'+mode,{method:'POST',body:JSON.stringify(body)});
    token=data.token;currentUser=data.user;localStorage.setItem(tokenKey,token);localStorage.setItem(userKey,JSON.stringify(currentUser));
-   updateAccount();hideAuth();await loadRoutes();$('status').textContent='Zalogowano. Trasy będą zapisywane na Twoim koncie.';
+   updateAccount();hideAuth();await loadRoutes();window.dispatchEvent(new Event('route-master-auth-changed'));$('status').textContent='Zalogowano. Trasy będą zapisywane na Twoim koncie.';
   }catch(e){status.textContent=e.message}
   finally{$('authSubmit').disabled=false;$('authRegister').disabled=false}
  }
@@ -164,4 +164,5 @@ $('clear').onclick=()=>{ $('start').value='';$('end').value='';$('stops').innerH
  }catch(e){token='';currentUser=null;localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);updateAccount();renderServerRoutes()}
 })();
 </script>
+<script src="/driver-panel.js" defer></script>
 </body></html>
