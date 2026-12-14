@@ -118,7 +118,7 @@
  function capture(points){if(processing)return;processing=true;if(scanTimer){clearInterval(scanTimer);scanTimer=null}$('manualScan').disabled=true;$('stopScanner').disabled=true;status('Prostowanie skanu dokumentu…');try{const cv=window.cv;const width=Math.round(Math.max(Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y),Math.hypot(points[2].x-points[3].x,points[2].y-points[3].y)));const height=Math.round(Math.max(Math.hypot(points[3].x-points[0].x,points[3].y-points[0].y),Math.hypot(points[2].x-points[1].x,points[2].y-points[1].y)));if(width<250||height<250)throw new Error('Kartka jest za mała w kadrze. Przybliż telefon.');const input=cv.imread(guide),srcPts=cv.matFromArray(4,1,cv.CV_32FC2,points.flatMap(p=>[p.x,p.y])),dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,width-1,0,width-1,height-1,0,height-1]),matrix=cv.getPerspectiveTransform(srcPts,dstPts),output=new cv.Mat();cv.warpPerspective(input,output,matrix,new cv.Size(width,height),cv.INTER_CUBIC,cv.BORDER_REPLICATE);const canvas=$('scannedDocument');canvas.width=width;canvas.height=height;cv.imshow(canvas,output);input.delete();srcPts.delete();dstPts.delete();matrix.delete();output.delete();$('scanResult').hidden=false;stop();status('Skan wykonany. Rozpoznaję tekst…');ocr(canvas)}catch(e){processing=false;stop();status(e.message||'Nie udało się zeskanować dokumentu. Spróbuj ponownie.');$('startScanner').disabled=false}}
  async function scanImageFile(file){
   if(!file||processing)return;
-  if(!/^image\\//i.test(file.type)){status('Wybierz plik graficzny JPG, PNG lub WEBP.');return}
+  if(!/^image\//i.test(file.type)){status('Wybierz plik graficzny JPG, PNG lub WEBP.');return}
   processing=true;$('scanProgress').textContent='Wczytuję zdjęcie asygnaty…';$('scanResult').hidden=false;
   try{
    let bitmap;
@@ -168,7 +168,7 @@
     const t=norm(s);let n=0;
     if(postal.test(s))n+=5;if(street.test(t))n+=4;if(house.test(s))n+=2;
     if(/\\b(\\d{2}[- ]?\\d{3})\\b/.test(s)&&/[a-ząćęłńóśźż]{3,}/i.test(t))n+=3;
-    if(/[a-ząćęłńóśźż]{3,}.*\\b\\d{1,4}[a-z]?\\b/i.test(t))n+=2;
+    if(/[a-ząćęłńóśźż]{3,}.*\b\d{1,4}[a-z]?\b/i.test(t))n+=2;
     if(deliveryHint.test(s))n+=5;
     if(reject.test(s)||s.length<5||s.length>180)n-=7;
     if(/\b(nip|regon|tel\.?|fax|www\.|@)\b/i.test(s))n-=8;
