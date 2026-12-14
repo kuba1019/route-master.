@@ -23,7 +23,7 @@
    const cleaned=(candidates.length?candidates:raw).filter(line=>line.length>5&&!/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona)\b/i.test(line));
    $('assignmentRaw').value=result.data.text||'';
    $('assignmentStops').value=[...new Set(cleaned)].join('\n');
-   const partLines=raw.filter(line=>line.length>2&&!addressRe.test(line)&&!/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona|klient|adres|ilość|ilosc|szt\.?|towar|nazwa|indeks|symbol)\b/i.test(line));
+   const partLines=raw.filter(line=>line.length>2&&!/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona|klient|adres|ilość|ilosc|szt\.?|towar|nazwa|indeks|symbol)\b/i.test(line));
    $('assignmentParts').value=partLines.map(line=>' | '+line+' |  | ').join('\n');
    $('scanProgress').textContent='Odczytano '+cleaned.length+' możliwych adresów i '+partLines.length+' wierszy wykazu. Sprawdź przypisanie części do klientów, numery katalogowe i ilości.';
   }catch(err){$('scanProgress').textContent=err.message||'Nie udało się odczytać zdjęcia.'}
