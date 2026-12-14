@@ -131,8 +131,10 @@ $('clear').onclick=()=>{ $('start').value='';$('end').value='';$('stops').innerH
    const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #edf1f7';
    const label=document.createElement('span');label.style.cssText='font-size:13px;color:#243653;flex:1';label.textContent=route.name+(route.service_date?' · '+route.service_date:'')+' · '+(Array.isArray(route.stops)?route.stops.length:0)+' przyst.'+(Array.isArray(route.manifest)&&route.manifest.length?' · '+route.manifest.length+' poz. części':'');
    const load=document.createElement('button');load.className='secondary';load.textContent='Wczytaj';load.onclick=()=>{const r=route; $('start').value=r.start_address||'';$('end').value=r.end_address||'';$('stops').innerHTML='';(Array.isArray(r.stops)&&r.stops.length?r.stops:['']).forEach(s=>add(typeof s==='string'?s:(s.address||s.name||'')));$('status').textContent='Wczytano trasę z konta: '+r.name};
+   const parts=document.createElement('button');parts.className='secondary';parts.textContent='Części ('+(Array.isArray(route.manifest)?route.manifest.length:0)+')';parts.disabled=!(Array.isArray(route.manifest)&&route.manifest.length);parts.onclick=()=>{const lines=(route.manifest||[]).map((p,i)=>(i+1)+'. '+(p.customer_or_address||'Nieprzypisany klient/adres')+' — '+(p.description||'brak opisu')+' — nr: '+(p.catalog_number||'brak')+' — ilość: '+(p.quantity??'do sprawdzenia'));alert(lines.join('\n')||'Brak wykazu części w tej trasie.')};
+   const raw=document.createElement('button');raw.className='secondary';raw.textContent='Tekst asygnaty';raw.disabled=!route.assignment_text;raw.onclick=()=>alert(route.assignment_text||'Brak tekstu OCR.');
    const del=document.createElement('button');del.className='remove';del.textContent='×';del.title='Usuń trasę z konta';del.onclick=async()=>{if(!confirm('Usunąć trasę „'+route.name+'” z konta?'))return;try{await request('/api/routes/'+route.id,{method:'DELETE'});serverRoutes=serverRoutes.filter(x=>x.id!==route.id);renderServerRoutes()}catch(e){$('status').textContent=e.message}};
-   row.append(label,load,del);host.append(row);
+   row.append(label,load,parts,raw,del);host.append(row);
   });
  }
  async function authenticate(mode){
