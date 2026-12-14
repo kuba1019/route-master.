@@ -167,7 +167,7 @@
    const scoreAddress=s=>{
     const t=norm(s);let n=0;
     if(postal.test(s))n+=5;if(street.test(t))n+=4;if(house.test(s))n+=2;
-    if(/\\b(\\d{2}[- ]?\\d{3})\\b/.test(s)&&/[a-ząćęłńóśźż]{3,}/i.test(t))n+=3;
+    if(/\b(\d{2}[- ]?\d{3})\b/.test(s)&&/[a-ząćęłńóśźż]{3,}/i.test(t))n+=3;
     if(/[a-ząćęłńóśźż]{3,}.*\b\d{1,4}[a-z]?\b/i.test(t))n+=2;
     if(deliveryHint.test(s))n+=5;
     if(reject.test(s)||s.length<5||s.length>180)n-=7;
