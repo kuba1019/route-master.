@@ -33,7 +33,11 @@ jobs:
       - name: Prepare Android web container
         run: |
           mkdir -p www
-          printf '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' > www/index.html
+          cp index.html assignment-scan.js navigation.js driver-panel.js manifest.webmanifest sw.js icon.svg www/
+          test -s www/index.html
+          test -s www/assignment-scan.js
+          test -s www/navigation.js
+          test -s www/driver-panel.js
           npx cap add android
           npx cap sync android
       - name: Add Android permissions
