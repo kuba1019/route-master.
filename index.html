@@ -102,7 +102,7 @@ $('clear').onclick=()=>{ $('start').value='';$('end').value='';$('stops').innerH
  document.body.append(shade);
  function showAuth(){shade.hidden=false;$('authStatus').textContent='';$('authName').hidden=true;$('authName').previousElementSibling.hidden=true}
  function hideAuth(){shade.hidden=true}
- account.onclick=()=>{if(currentUser){if(confirm('Wylogować konto '+currentUser.email+'?')){token='';currentUser=null;serverRoutes=[];localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);updateAccount();renderServerRoutes()}}else showAuth()};
+ account.onclick=()=>{if(currentUser){if(confirm('Wylogować konto '+currentUser.email+'?')){token='';currentUser=null;serverRoutes=[];localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);updateAccount();renderServerRoutes();window.dispatchEvent(new Event('route-master-auth-changed'))}}else showAuth()};
  $('authClose').onclick=hideAuth;
  shade.addEventListener('click',e=>{if(e.target===shade)hideAuth()});
  function updateAccount(){
@@ -165,4 +165,5 @@ $('clear').onclick=()=>{ $('start').value='';$('end').value='';$('stops').innerH
 })();
 </script>
 <script src="/driver-panel.js" defer></script>
+<script src="/dispatcher-panel.js" defer></script>
 </body></html>
