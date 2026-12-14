@@ -13,4 +13,40 @@ function order(s,arr){let left=[...arr],out=[],cur=s;while(left.length){let k=0,
 function duration(s){let m=Math.round(s/60),h=Math.floor(m/60);return h?h+' godz. '+m%60+' min':m+' min'}
 $('go').onclick=async()=>{let start=$('start').value.trim(),names=[...document.querySelectorAll('#stops input')].map(x=>x.value.trim()).filter(Boolean),end=$('end').value.trim();if(!start||!names.length){$('status').textContent='Wpisz adres startowy i przynajmniej jednego klienta.';return}let btn=$('go');btn.disabled=true;try{$('status').textContent='Wyszukiwanie adresów…';let s=await geo(start);await wait(1050);let pts=[];for(let i=0;i<names.length;i++){pts.push(await geo(names[i]));if(i<names.length-1)await wait(1050)}let sorted=order(s,pts),e=end?await geo(end):s,all=[s,...sorted,e];$('status').textContent='Wyznaczanie drogi…';let c=all.map(p=>p.lon+','+p.lat).join(';'),r=await fetch('https://router.project-osrm.org/route/v1/driving/'+c+'?overview=false&steps=false'),j=await r.json();if(j.code!=='Ok'||!j.routes?.length)throw Error('Nie udało się wyznaczyć trasy.');let route=j.routes[0],km=route.distance/1000;$('km').textContent=km.toFixed(1)+' km';$('time').textContent=duration(route.duration);$('cost').textContent=(km*(+$('cons').value||0)/100*(+$('fuel').value||0)).toFixed(2)+' zł';$('count').textContent=sorted.length;$('list').innerHTML='';all.forEach((p,i)=>{let li=document.createElement('li'),n=document.createElement('span'),t=document.createElement('span');n.className='num';n.textContent=i+1;t.textContent=(i===0?'START · ':i===all.length-1?'KONIEC · ':'PRZYSTANEK · ')+p.name;li.append(n,t);$('list').append(li)});let map='https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route='+all.map(p=>p.lat+'%2C'+p.lon).join('%3B');$('map').innerHTML='<div><b>Trasa obliczona</b><p class="muted">'+km.toFixed(1)+' km · '+duration(route.duration)+'</p><a target="_blank" rel="noopener" href="'+map+'">Otwórz trasę na mapie ↗</a></div>';$('status').textContent='Gotowe. Kolejność dobrana metodą najbliższego sąsiada.'}catch(e){$('status').textContent=e.message||'Wystąpił błąd.'}finally{btn.disabled=false}};
 $('clear').onclick=()=>{ $('start').value='';$('end').value='';$('stops').innerHTML='';add();$('km').textContent='— km';$('time').textContent='—';$('cost').textContent='— zł';$('count').textContent='0';$('list').innerHTML='<li class="muted">Tutaj pojawi się kolejność adresów.</li>';$('map').textContent='Mapa pojawi się po obliczeniu trasy.';$('status').textContent='Wyczyszczono formularz.'};
-</script></body></html>
+</script>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ const section=document.querySelector('main.wrap>section');
+ const panel=document.createElement('div');
+ panel.className='field';
+ panel.style.cssText='border-top:1px solid #edf1f7;margin-top:18px;padding-top:16px';
+ panel.innerHTML='<label for="routeName">NAZWA TRASY</label><input id="routeName" placeholder="np. Dostawy — poniedziałek"><div class="actions"><button class="secondary" id="saveRoute">Zapisz trasę na tym urządzeniu</button></div><div style="margin-top:16px"><b style="font-size:14px">Zapisane trasy</b><div id="savedRoutes" class="muted" style="margin-top:8px">Brak zapisanych tras.</div></div>';
+ section.appendChild(panel);
+ const KEY='route-master-saved-v1', DRAFT='route-master-draft-v1';
+ const getStops=()=>[...document.querySelectorAll('#stops input')].map(x=>x.value);
+ function draft(){return {start:$('start').value,stops:getStops(),end:$('end').value,fuel:$('fuel').value,cons:$('cons').value};}
+ function setDraft(d){$('start').value=d.start||'';$('end').value=d.end||'';$('fuel').value=d.fuel||'6.50';$('cons').value=d.cons||'7';$('stops').innerHTML='';(d.stops?.length?d.stops:['']).forEach(v=>add(v));}
+ function all(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
+ function render(){
+  const host=$('savedRoutes'),items=all();host.innerHTML='';
+  if(!items.length){host.textContent='Brak zapisanych tras.';return;}
+  items.forEach((item,index)=>{
+   const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #edf1f7';
+   const label=document.createElement('span');label.style.cssText='font-size:13px;color:#243653;flex:1';label.textContent=item.name+' · '+item.stops.filter(Boolean).length+' przyst.';
+   const load=document.createElement('button');load.className='secondary';load.textContent='Wczytaj';load.onclick=()=>{setDraft(item);localStorage.setItem(DRAFT,JSON.stringify(item));$('status').textContent='Wczytano trasę: '+item.name};
+   const del=document.createElement('button');del.className='remove';del.textContent='×';del.title='Usuń zapisaną trasę';del.onclick=()=>{const a=all();a.splice(index,1);localStorage.setItem(KEY,JSON.stringify(a));render()};
+   row.append(label,load,del);host.append(row);
+  });
+ }
+ $('saveRoute').addEventListener('click',()=>{
+  const d=draft();if(!d.start.trim()||!d.stops.some(x=>x.trim())){$('status').textContent='Aby zapisać trasę, wpisz start i przynajmniej jeden adres klienta.';return}
+  d.name=$('routeName').value.trim()||'Trasa bez nazwy';d.savedAt=new Date().toISOString();
+  const a=all();a.unshift(d);localStorage.setItem(KEY,JSON.stringify(a.slice(0,30)));localStorage.setItem(DRAFT,JSON.stringify(d));render();$('status').textContent='Trasa zapisana na tym urządzeniu.';
+ });
+ document.addEventListener('input',e=>{if(['start','end','fuel','cons'].includes(e.target.id)||e.target.closest('#stops')){try{localStorage.setItem(DRAFT,JSON.stringify(draft()))}catch{}}});
+ try{const d=JSON.parse(localStorage.getItem(DRAFT)||'null');if(d)setDraft(d)}catch{}
+ render();
+})();
+</script>
+</body></html>
