@@ -12,7 +12,63 @@
  function status(msg){$('scannerStatus').textContent=msg}
  function stop(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;$('startScanner').disabled=false;$('manualScan').disabled=true;$('stopScanner').disabled=true}
  function loadOpenCV(){if(window.cv&&window.cv.Mat)return Promise.resolve(window.cv);if(cvReady)return cvReady;cvReady=new Promise((resolve,reject)=>{let settled=false,script=document.querySelector('script[data-rm-opencv]');const finish=(err)=>{if(settled)return;settled=true;clearInterval(check);clearTimeout(timeout);err?reject(err):resolve(window.cv)};const checkReady=()=>{if(window.cv&&window.cv.Mat)finish();};const check=setInterval(checkReady,200);const timeout=setTimeout(()=>finish(new Error('Moduł skanera nie uruchomił się. Odśwież stronę i spróbuj ponownie.')),60000);if(!script){script=document.createElement('script');script.src='https://docs.opencv.org/4.x/opencv.js';script.async=true;script.dataset.rmOpencv='1';script.onload=checkReady;script.onerror=()=>finish(new Error('Nie udało się pobrać OpenCV. Sprawdź połączenie z internetem.'));document.head.append(script)}else{script.addEventListener('load',checkReady,{once:true});script.addEventListener('error',()=>finish(new Error('Nie udało się pobrać OpenCV.')),{once:true});checkReady()}if(window.cv&&!window.cv.Mat){try{window.cv.onRuntimeInitialized=checkReady}catch{}}});return cvReady}
- async function start(){try{$('startScanner').disabled=true;$('manualScan').disabled=true;$('stopScanner').disabled=true;processing=false;status('Prośba o dostęp do tylnego aparatu…');if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Ta przeglądarka nie udostępnia aparatu. Otwórz ROUTE MASTER w Chrome przez HTTPS albo zainstaluj najnowszą aplikację.');stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});video.muted=true;video.autoplay=true;video.playsInline=true;video.srcObject=stream;const playPromise=video.play();if(playPromise&&typeof playPromise.then==='function')await playPromise;await new Promise((resolve,reject)=>{if(video.readyState>=2&&video.videoWidth){resolve();return}let done=false;const finish=err=>{if(done)return;done=true;clearTimeout(timer);video.removeEventListener('loadedmetadata',ready);video.removeEventListener('loadeddata',ready);err?reject(err):resolve()};const ready=()=>{if(video.videoWidth>0)finish()};const timer=setTimeout(()=>finish(new Error('Aparat został przyznany, ale nie przekazuje obrazu. Zamknij inne aplikacje używające kamery, sprawdź uprawnienie Aparat dla ROUTE MASTER i spróbuj ponownie.')),12000);video.addEventListener('loadedmetadata',ready);video.addEventListener('loadeddata',ready);ready()});guide.width=video.videoWidth||1280;guide.height=video.videoHeight||720;$('stopScanner').disabled=false;status('Aparat działa. Ładowanie wykrywania dokumentu…');await loadOpenCV();$('manualScan').disabled=false;status('Pokaż całą asygnatę. Trzymaj telefon nieruchomo — skaner sam wykryje i zeskanuje kartkę.');stable=0;lastQuad=null;scanTimer=setInterval(detect,350)}catch(e){stop();status(e.message||'Nie można uruchomić aparatu.');$('scanProgress').textContent='Sprawdź uprawnienie Aparat w ustawieniach telefonu oraz połączenie z internetem.'}}
+ async function acquireCamera(){
+  const attempts=[
+   {audio:false,video:{facingMode:{exact:'environment'},width:{ideal:1280},height:{ideal:720}}},
+   {audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}},
+   {audio:false,video:true}
+  ];
+  let lastError=null;
+  for(const constraints of attempts){
+   try{return await navigator.mediaDevices.getUserMedia(constraints)}
+   catch(error){lastError=error;if(['NotAllowedError','PermissionDeniedError','SecurityError','NotReadableError'].includes(error.name))break}
+  }
+  throw lastError||new Error('Nie udało się uzyskać dostępu do aparatu.');
+ }
+ async function start(){
+  if(stream)return;
+  $('startScanner').disabled=true;$('manualScan').disabled=true;$('stopScanner').disabled=true;
+  processing=false;stable=0;lastQuad=null;
+  try{
+   status('Sprawdzanie dostępu do aparatu…');
+   if(!window.isSecureContext)throw new Error('Aparat wymaga bezpiecznego połączenia HTTPS. Otwórz ROUTE MASTER pod adresem https://route-master-0j2d.onrender.com.');
+   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Ta wersja przeglądarki nie udostępnia aparatu. Otwórz ROUTE MASTER w aktualnym Chrome.');
+   video.muted=true;video.autoplay=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('autoplay','');video.setAttribute('muted','');
+   status('Oczekiwanie na zgodę na użycie tylnego aparatu…');
+   stream=await acquireCamera();
+   video.srcObject=stream;
+   const play=video.play();if(play&&typeof play.then==='function')await play;
+   await new Promise((resolve,reject)=>{
+    if(video.readyState>=2&&video.videoWidth>0){resolve();return}
+    let done=false;
+    const finish=err=>{if(done)return;done=true;clearTimeout(timer);video.removeEventListener('loadedmetadata',ready);video.removeEventListener('loadeddata',ready);video.removeEventListener('canplay',ready);err?reject(err):resolve()};
+    const ready=()=>{if(video.videoWidth>0&&video.videoHeight>0)finish()};
+    const timer=setTimeout(()=>finish(new Error('Aparat został uruchomiony, ale nie przekazuje obrazu. Zamknij inne aplikacje korzystające z kamery i sprawdź uprawnienie Aparat dla ROUTE MASTER.')),12000);
+    video.addEventListener('loadedmetadata',ready);video.addEventListener('loadeddata',ready);video.addEventListener('canplay',ready);ready();
+   });
+   guide.width=video.videoWidth;guide.height=video.videoHeight;
+   $('stopScanner').disabled=false;
+   status('Aparat działa. Przygotowuję automatyczne wykrywanie dokumentu…');
+   $('scanProgress').textContent='Podgląd aparatu jest aktywny. Trwa ładowanie modułu wykrywania krawędzi.';
+   loadOpenCV().then(()=>{
+    if(!stream)return;
+    $('manualScan').disabled=false;
+    status('Pokaż całą asygnatę. Trzymaj telefon nieruchomo — skaner sam wykryje i zeskanuje kartkę.');
+    $('scanProgress').textContent='Szukam krawędzi dokumentu. Najlepiej połóż asygnatę na ciemnym, kontrastowym tle.';
+    if(scanTimer)clearInterval(scanTimer);
+    scanTimer=setInterval(detect,350);
+   }).catch(error=>{
+    if(!stream)return;
+    $('scanProgress').textContent='Aparat działa, ale moduł skanowania nie został pobrany: '+(error.message||'błąd ładowania')+'. Sprawdź internet i uruchom skaner ponownie.';
+    status('Aparat działa. Nie udało się załadować automatycznego wykrywania dokumentu.');
+    $('stopScanner').disabled=false;
+   });
+  }catch(error){
+   stop();
+   const message=error?.name==='NotAllowedError'||error?.name==='PermissionDeniedError'?'Brak zgody na aparat. W Androidzie otwórz Informacje o aplikacji ROUTE MASTER → Uprawnienia → Aparat → Zezwól.':error?.name==='NotReadableError'?'Aparat jest zajęty przez inną aplikację. Zamknij ją i spróbuj ponownie.':error?.message||'Nie można uruchomić aparatu.';
+   status(message);$('scanProgress').textContent=message;
+  }
+ }
  function detect(){if(!stream||processing||!window.cv||video.readyState<2)return;let src=null,gray=null,blur=null,edges=null,contours=null,hierarchy=null;try{gctx.drawImage(video,0,0,guide.width,guide.height);src=cv.imread(guide);gray=new cv.Mat();blur=new cv.Mat();edges=new cv.Mat();contours=new cv.MatVector();hierarchy=new cv.Mat();cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,65,180);cv.findContours(edges,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);let best=null,bestArea=0;for(let i=0;i<contours.size();i++){const c=contours.get(i),peri=cv.arcLength(c,true),approx=new cv.Mat();cv.approxPolyDP(c,approx,.025*peri,true);const area=Math.abs(cv.contourArea(approx));if(approx.rows===4&&area>guide.width*guide.height*.16&&area>bestArea){bestArea=area;best=[];best=quadPoints(approx)}approx.delete();c.delete()}if(best){best=sortCorners(best);drawGuide(best);if(lastQuad&&quadClose(best,lastQuad))stable++;else stable=0;lastQuad=best;if(stable>=5){status('Dokument wykryty. Automatyczne skanowanie…');capture(best)}}else{gctx.clearRect(0,0,guide.width,guide.height);stable=0;lastQuad=null;status('Szukam krawędzi kartki… ustaw asygnatę na kontrastowym tle.')}}catch(e){status('Wykrywanie dokumentu: '+e.message)}finally{[src,gray,blur,edges,contours,hierarchy].forEach(m=>{if(m)m.delete()})}}
  function quadPoints(mat){const data=mat.data32S;if(!data||data.length<8)throw new Error('Nieprawidłowy wynik wykrywania krawędzi kartki.');return Array.from({length:4},(_,i)=>({x:data[i*2],y:data[i*2+1]}))}
  function sortCorners(p){const sum=p.map(a=>a.x+a.y),diff=p.map(a=>a.x-a.y);return[p[sum.indexOf(Math.min(...sum))],p[diff.indexOf(Math.max(...diff))],p[sum.indexOf(Math.max(...sum))],p[diff.indexOf(Math.min(...diff))]]}
