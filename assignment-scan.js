@@ -98,7 +98,7 @@
    for(let i=0;i<contours.size();i++){const c=contours.get(i),a=new cv.Mat();cv.approxPolyDP(c,a,.025*cv.arcLength(c,true),true);const ar=Math.abs(cv.contourArea(a));if(a.rows===4&&ar>area){area=ar;best=quadPoints(a)}a.delete();c.delete()}
    [m,gray,edges,contours,hierarchy].forEach(x=>x.delete());
    if(best&&area>guide.width*guide.height*.12)capture(sortCorners(best));
-   else status('Nie wykryto krawędzi kartki. Ustaw całą asygnatę w ramce — wykonam skan z obszaru ramki.').concat?.('');
+   else{status('Nie wykryto krawędzi kartki. Wykonuję skan z obszaru ramki…');processing=true;fallbackCapture()}
   }catch(e){status('Wykrywanie krawędzi nie powiodło się. Wykonuję skan z ramki…');processing=true;fallbackCapture()}
  };
  $('rescan').onclick=()=>{processing=false;$('scanResult').hidden=true;$('scanProgress').textContent='';$('assignmentRaw').value='';$('assignmentStops').value='';$('assignmentParts').value='';start()};
