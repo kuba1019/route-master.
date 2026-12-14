@@ -47,8 +47,10 @@
     video.addEventListener('loadedmetadata',ready);video.addEventListener('loadeddata',ready);video.addEventListener('canplay',ready);ready();
    });
    guide.width=video.videoWidth;guide.height=video.videoHeight;
+   // Enable a real document capture immediately; OpenCV is optional, not a gate.
+   $('manualScan').disabled=false;
    $('stopScanner').disabled=false;
-   status('Aparat działa. Przygotowuję automatyczne wykrywanie dokumentu…');
+   status('Aparat działa. Możesz skanować od razu; automatyczne wykrywanie uruchamia się w tle…');
    $('scanProgress').textContent='Podgląd aparatu jest aktywny. Trwa ładowanie modułu wykrywania krawędzi.';
    loadOpenCV().then(()=>{
     if(!stream)return;
@@ -151,7 +153,9 @@
  $('startScanner').onclick=start;$('stopScanner').onclick=()=>{stop();status('Skaner zatrzymany.')};function fallbackCapture(){
   try{
    gctx.drawImage(video,0,0,guide.width,guide.height);
-   const x=Math.round(guide.width*.08),y=Math.round(guide.height*.10),w=Math.round(guide.width*.84),h=Math.round(guide.height*.80);
+   // Do not crop to a fixed central box: wrinkled/rotated manifests often extend
+   // beyond it. Keep the complete camera frame so OCR can still read the sheet.
+   const x=0,y=0,w=guide.width,h=guide.height;
    const canvas=$('scannedDocument');canvas.width=w;canvas.height=h;
    canvas.getContext('2d',{willReadFrequently:true}).drawImage(guide,x,y,w,h,0,0,w,h);
    $('scanResult').hidden=false;stop();status('Obraz dokumentu przechwycony. Rozpoznaję tekst…');ocr(canvas);
