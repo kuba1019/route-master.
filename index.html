@@ -9,6 +9,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  const head=document.querySelector('.top .brand');
  const install=document.createElement('button');install.className='secondary';install.textContent='Zainstaluj aplikację';install.style.cssText='margin-left:auto;background:#fff;color:#155eef;border:0;white-space:nowrap';
  head.appendChild(install);
+ const apk=document.createElement('a');apk.href='/route-master.apk';apk.textContent='Pobierz APK';apk.className='secondary';apk.setAttribute('download','route-master.apk');apk.style.cssText='background:#dff7e9;color:#087443;border:0;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center';apk.title='Pobierz instalator Android ROUTE MASTER';head.appendChild(apk);
+ if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){install.hidden=true;apk.hidden=true}
  let installPrompt=null;
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;install.hidden=false});
  install.onclick=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;install.hidden=true}else{$('status').textContent='Na Androidzie wybierz menu przeglądarki ⋮ → Zainstaluj aplikację lub Dodaj do ekranu głównego.'}};
