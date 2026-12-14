@@ -137,12 +137,12 @@
     logger:m=>{if(m.status==='recognizing text')$('scanProgress').textContent='Odczytywanie tekstu: '+Math.round((m.progress||0)*100)+'%'}
    });
    const raw=(result.data.text||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
-   const addressRe=/\d{2}-\d{3}|\b(ul\\.?|aleja|al\\.?|plac|pl\\.?|os\\.?|osiedle|rondo|droga|szosa)\\b|\\b\\p{L}[\\p{L}-]{2,}\\s+\\d+[a-zA-Z]?(?:\\/\\d+)?\\b/iu;
+   const addressRe=/\d{2}-\d{3}|\b(ul\.?|aleja|al\.?|plac|pl\.?|os\.?|osiedle|rondo|droga|szosa)\b|\b\p{L}[\p{L}-]{2,}\s+\d+[a-zA-Z]?(?:\/\d+)?\b/iu;
    const candidates=raw.filter(line=>addressRe.test(line));
-   const cleaned=[...new Set((candidates.length?candidates:raw).filter(line=>line.length>3&&!/^(data|kierowca|asygnata|nr\\s*zlecenia|lp\\.?|strona)\\b/i.test(line)))];
+   const cleaned=[...new Set((candidates.length?candidates:raw).filter(line=>line.length>3&&!/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona)\b/i.test(line)))];
    $('assignmentRaw').value=result.data.text||'';
-   $('assignmentStops').value=cleaned.join('\\n');
-   $('assignmentParts').value=raw.filter(line=>line.length>2&&!/^(data|kierowca|asygnata|nr\\s*zlecenia|lp\\.?|strona|klient|adres|ilość|ilosc|szt\\.?|towar|nazwa|indeks|symbol)\\b/i.test(line)).map(line=>' | '+line+' |  | ').join('\\n');
+   $('assignmentStops').value=cleaned.join('\n');
+   $('assignmentParts').value=raw.filter(line=>line.length>2&&!/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona|klient|adres|ilość|ilosc|szt\.?|towar|nazwa|indeks|symbol)\b/i.test(line)).map(line=>' | '+line+' |  | ').join('\n');
    $('scanProgress').textContent='OCR zakończony. Rozpoznano '+raw.length+' wierszy tekstu. Zweryfikuj dane — słabe lub niewyraźne pozycje mogą wymagać poprawienia.';
    status('Skan dokumentu gotowy.');$('scanResult').scrollIntoView({behavior:'smooth',block:'nearest'});
   }catch(e){$('scanProgress').textContent=e.message||'Błąd odczytu tekstu.';status('Obraz zeskanowany, ale OCR nie powiódł się.')}
