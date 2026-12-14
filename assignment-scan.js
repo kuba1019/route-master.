@@ -2,7 +2,7 @@
  const API='https://route-master-api.onrender.com',tokenKey='rm_access_token';
  const main=document.querySelector('main.wrap');if(!main)return;
  const panel=document.createElement('section');panel.className='card scan-card';
- panel.innerHTML='<div class="scan-head"><div><h2>Skaner asygnat</h2><p class="muted">Wystarczy odczytać adres dostawy. Ustaw asygnatę w kadrze; po skanie aplikacja zaproponuje adresy do sprawdzenia.</p></div><span class="scan-mark">AUTO SCAN</span></div><div class="scanner-view" id="scannerView"><video id="scannerVideo" autoplay muted playsinline></video><canvas id="scannerGuide"></canvas><div class="scanner-frame"><i></i><i></i><i></i><i></i></div><div class="scanner-status" id="scannerStatus">Uruchom aparat, aby rozpocząć skanowanie.</div></div><div class="scanner-controls"><button type="button" class="primary" id="startScanner">Uruchom skaner</button><button type="button" class="secondary" id="manualScan" disabled>Skanuj teraz</button><button type="button" class="secondary" id="stopScanner" disabled>Zatrzymaj</button></div><div class="scan-progress" id="scanProgress"></div><div class="scan-result" id="scanResult" hidden><div class="scan-result-head"><b>Wyrównany skan dokumentu</b><button type="button" class="secondary" id="rescan">Skanuj ponownie</button></div><canvas id="scannedDocument"></canvas></div><div class="scan-fields"><label>DATA TRASY<input id="assignmentDate" type="date"></label><label>ADRES STARTOWY<input id="assignmentStart" placeholder="np. magazyn, baza lub pierwszy adres"></label></div><label class="scan-label" for="assignmentStops">ADRES DOSTAWY — SPRAWDŹ I POPRAW PRZED UŁOŻENIEM TRASY</label><textarea id="assignmentStops" rows="5" placeholder="Adresy klientów odczytane z asygnaty. Sprawdź je przed zapisem."></textarea><label class="scan-label" for="assignmentParts">POZYCJE TOWARU (OPCJONALNIE)</label><textarea id="assignmentParts" rows="6" placeholder="Klient lub adres | nazwa części | numer katalogowy | ilość"></textarea><label class="scan-label" for="assignmentRaw">PEŁNY TEKST ODCZYTANY ZE SKANU</label><textarea id="assignmentRaw" rows="5" placeholder="Tutaj pojawi się tekst rozpoznany z dokumentu."></textarea><div class="scan-actions"><button type="button" class="primary" id="saveAssignment">Ułóż trasę, zapisz i pokaż na mapie</button></div><p class="muted scan-note">Skan jest przetwarzany lokalnie w przeglądarce. Nie zapisujemy zdjęcia w galerii ani nie wysyłamy obrazu na serwer. Przed zapisem sprawdź adresy, numery katalogowe i ilości.</p>';
+ panel.innerHTML='<div class="scan-head"><div><h2>Skaner asygnat</h2><p class="muted">Wystarczy odczytać adres dostawy. Ustaw asygnatę w kadrze; po skanie aplikacja zaproponuje adresy do sprawdzenia.</p></div><span class="scan-mark">AUTO SCAN</span></div><div class="scanner-view" id="scannerView"><video id="scannerVideo" autoplay muted playsinline></video><canvas id="scannerGuide"></canvas><div class="scanner-frame"><i></i><i></i><i></i><i></i></div><div class="scanner-status" id="scannerStatus">Uruchom aparat, aby rozpocząć skanowanie.</div></div><div class="scanner-controls"><button type="button" class="primary" id="startScanner">Uruchom skaner</button><button type="button" class="secondary" id="manualScan" disabled>Skanuj teraz</button><button type="button" class="secondary" id="stopScanner" disabled>Zatrzymaj</button></div><div class="scanner-controls"><button type="button" class="secondary" id="chooseAssignmentImage">Wybierz zdjęcie asygnaty</button><input id="assignmentImageFile" type="file" accept="image/*" capture="environment" hidden></div><div class="scan-progress" id="scanProgress"></div><div class="scan-result" id="scanResult" hidden><div class="scan-result-head"><b>Wyrównany skan dokumentu</b><button type="button" class="secondary" id="rescan">Skanuj ponownie</button></div><canvas id="scannedDocument"></canvas></div><div class="scan-fields"><label>DATA TRASY<input id="assignmentDate" type="date"></label><label>ADRES STARTOWY<input id="assignmentStart" placeholder="np. magazyn, baza lub pierwszy adres"></label></div><label class="scan-label" for="assignmentStops">ADRES DOSTAWY — SPRAWDŹ I POPRAW PRZED UŁOŻENIEM TRASY</label><textarea id="assignmentStops" rows="5" placeholder="Adresy klientów odczytane z asygnaty. Sprawdź je przed zapisem."></textarea><label class="scan-label" for="assignmentParts">POZYCJE TOWARU (OPCJONALNIE)</label><textarea id="assignmentParts" rows="6" placeholder="Klient lub adres | nazwa części | numer katalogowy | ilość"></textarea><label class="scan-label" for="assignmentRaw">PEŁNY TEKST ODCZYTANY ZE SKANU</label><textarea id="assignmentRaw" rows="5" placeholder="Tutaj pojawi się tekst rozpoznany z dokumentu."></textarea><div class="scan-actions"><button type="button" class="primary" id="saveAssignment">Ułóż trasę, zapisz i pokaż na mapie</button></div><p class="muted scan-note">Skan jest przetwarzany lokalnie w przeglądarce. Nie zapisujemy zdjęcia w galerii ani nie wysyłamy obrazu na serwer. Przed zapisem sprawdź adresy, numery katalogowe i ilości.</p>';
  main.insertBefore(panel,main.firstChild);
  const style=document.createElement('style');style.textContent='.scan-card{grid-column:1/-1}.scan-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.scan-head h2{margin-bottom:5px}.scan-mark{background:#eaf1ff;color:#155eef;border-radius:9px;padding:7px 10px;font-size:11px;font-weight:800;white-space:nowrap}.scanner-view{position:relative;width:100%;height:min(58vh,470px);min-height:260px;overflow:hidden;border-radius:16px;background:#101827;margin:14px 0}.scanner-view video{width:100%;height:100%;object-fit:cover}.scanner-view canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.95;pointer-events:none}.scanner-frame{position:absolute;inset:10% 8%;border:1px solid rgba(255,255,255,.55);border-radius:8px;pointer-events:none}.scanner-frame i{position:absolute;width:24px;height:24px;border-color:#50e3a4;border-style:solid}.scanner-frame i:nth-child(1){top:-2px;left:-2px;border-width:4px 0 0 4px}.scanner-frame i:nth-child(2){top:-2px;right:-2px;border-width:4px 4px 0 0}.scanner-frame i:nth-child(3){bottom:-2px;left:-2px;border-width:0 0 4px 4px}.scanner-frame i:nth-child(4){bottom:-2px;right:-2px;border-width:0 4px 4px 0}.scanner-status{position:absolute;bottom:12px;left:12px;right:12px;background:rgba(8,18,32,.82);color:white;padding:10px 12px;border-radius:10px;text-align:center;font-size:13px}.scanner-controls{display:flex;gap:8px;flex-wrap:wrap}.scanner-controls button{flex:1;min-width:120px}.scan-progress{font-size:12px;color:#155eef;margin:9px 0;min-height:18px}.scan-result{margin:12px 0;padding:10px;background:#f5f8fc;border-radius:12px}.scan-result-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}.scan-result canvas{display:block;width:100%;height:auto;border-radius:6px;background:white}.scan-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.scan-fields label,.scan-label{display:block;font-size:11px;font-weight:800;color:#61718a}.scan-fields input,.scan-card textarea{display:block;width:100%;margin-top:5px;border:1px solid #d6dfec;border-radius:10px;padding:11px;font:inherit;font-size:14px;background:#fff}.scan-actions{display:flex;gap:9px;margin-top:12px}.scan-actions button{width:100%}.scan-note{margin-top:10px;color:#718096;font-size:12px}@media(max-width:520px){.scan-fields{grid-template-columns:1fr}.scan-card{padding:15px}.scanner-view{height:52vh;min-height:250px}}';document.head.append(style);
  const $=id=>document.getElementById(id);
@@ -116,6 +116,24 @@
  function quadClose(a,b){return a.every((p,i)=>Math.hypot(p.x-b[i].x,p.y-b[i].y)<guide.width*.025)}
  function drawGuide(p){gctx.clearRect(0,0,guide.width,guide.height);gctx.strokeStyle='#32e69a';gctx.lineWidth=Math.max(4,guide.width*.004);gctx.beginPath();p.forEach((v,i)=>i?gctx.lineTo(v.x,v.y):gctx.moveTo(v.x,v.y));gctx.closePath();gctx.stroke()}
  function capture(points){if(processing)return;processing=true;if(scanTimer){clearInterval(scanTimer);scanTimer=null}$('manualScan').disabled=true;$('stopScanner').disabled=true;status('Prostowanie skanu dokumentu…');try{const cv=window.cv;const width=Math.round(Math.max(Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y),Math.hypot(points[2].x-points[3].x,points[2].y-points[3].y)));const height=Math.round(Math.max(Math.hypot(points[3].x-points[0].x,points[3].y-points[0].y),Math.hypot(points[2].x-points[1].x,points[2].y-points[1].y)));if(width<250||height<250)throw new Error('Kartka jest za mała w kadrze. Przybliż telefon.');const input=cv.imread(guide),srcPts=cv.matFromArray(4,1,cv.CV_32FC2,points.flatMap(p=>[p.x,p.y])),dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,width-1,0,width-1,height-1,0,height-1]),matrix=cv.getPerspectiveTransform(srcPts,dstPts),output=new cv.Mat();cv.warpPerspective(input,output,matrix,new cv.Size(width,height),cv.INTER_CUBIC,cv.BORDER_REPLICATE);const canvas=$('scannedDocument');canvas.width=width;canvas.height=height;cv.imshow(canvas,output);input.delete();srcPts.delete();dstPts.delete();matrix.delete();output.delete();$('scanResult').hidden=false;stop();status('Skan wykonany. Rozpoznaję tekst…');ocr(canvas)}catch(e){processing=false;stop();status(e.message||'Nie udało się zeskanować dokumentu. Spróbuj ponownie.');$('startScanner').disabled=false}}
+ async function scanImageFile(file){
+  if(!file||processing)return;
+  if(!/^image\\//i.test(file.type)){status('Wybierz plik graficzny JPG, PNG lub WEBP.');return}
+  processing=true;$('scanProgress').textContent='Wczytuję zdjęcie asygnaty…';$('scanResult').hidden=false;
+  try{
+   let bitmap;
+   if(window.createImageBitmap)bitmap=await createImageBitmap(file);
+   else bitmap=await new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Nie można otworzyć wybranego zdjęcia.'))};img.src=url});
+   const maxSide=2600,ratio=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+   const canvas=$('scannedDocument');canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+   canvas.getContext('2d',{willReadFrequently:true}).drawImage(bitmap,0,0,canvas.width,canvas.height);
+   if(bitmap.close)bitmap.close();
+   $('scanResult').hidden=false;status('Zdjęcie wczytane. Rozpoznaję adres dostawy…');
+   processing=false;await ocr(canvas);
+  }catch(e){processing=false;status(e.message||'Nie udało się wczytać zdjęcia.');$('scanProgress').textContent=e.message||'Błąd wczytywania zdjęcia.'}
+ }
+ $('chooseAssignmentImage').onclick=()=>$('assignmentImageFile').click();
+ $('assignmentImageFile').onchange=e=>{const file=e.target.files&&e.target.files[0];if(file)scanImageFile(file);e.target.value=''};
  async function ocr(canvas){
   try{
    $('scanProgress').textContent='Poprawiam kontrast i odczytuję polski tekst…';
@@ -135,7 +153,7 @@
    const range=Math.max(45,max-min);
    for(let i=0;i<px.length;i+=4){const v=Math.max(0,Math.min(255,(px[i]-min)*255/range));px[i]=px[i+1]=px[i+2]=v}
    pctx.putImageData(image,0,0);
-   const result=await Tesseract.recognize(prepared,'pol',{
+   const result=await Tesseract.recognize(prepared,'pol+eng',{
     logger:m=>{if(m.status==='recognizing text')$('scanProgress').textContent='Odczytywanie tekstu: '+Math.round((m.progress||0)*100)+'%'}
    });
    const raw=(result.data.text||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
@@ -148,26 +166,28 @@
    const reject=/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona|telefon|nip|regon|nr\s+klienta)\b/i;
    const scoreAddress=s=>{
     const t=norm(s);let n=0;
-    if(postal.test(s))n+=7;if(street.test(t))n+=6;if(house.test(s))n+=2;
+    if(postal.test(s))n+=5;if(street.test(t))n+=4;if(house.test(s))n+=2;
+    if(/\\b(\\d{2}[- ]?\\d{3})\\b/.test(s)&&/[a-ząćęłńóśźż]{3,}/i.test(t))n+=3;
+    if(/[a-ząćęłńóśźż]{3,}.*\\b\\d{1,4}[a-z]?\\b/i.test(t))n+=2;
     if(deliveryHint.test(s))n+=5;
-    if(reject.test(s)||s.length<5||s.length>160)n-=10;
+    if(reject.test(s)||s.length<5||s.length>180)n-=7;
     if(/\b(nip|regon|tel\.?|fax|www\.|@)\b/i.test(s))n-=8;
     return n;
    };
    const candidates=[];
    for(let i=0;i<raw.length;i++)for(const size of [1,2,3]){
     const chunk=raw.slice(i,i+size).join(', ').replace(/\s+/g,' ').trim();
-    if(chunk.length<=160){const score=scoreAddress(chunk);if(score>=7)candidates.push({text:chunk,score,index:i})}
+    if(chunk.length<=160){const score=scoreAddress(chunk);if(score>=5)candidates.push({text:chunk,score,index:i})}
    }
    const marked=raw.findIndex(line=>deliveryHint.test(line));
    candidates.sort((a,b)=>(b.score+(marked>=0&&Math.abs(b.index-marked)<=3?5:0))-(a.score+(marked>=0&&Math.abs(a.index-marked)<=3?5:0)));
-   const chosen=[...new Set(candidates.map(x=>x.text))].slice(0,5);
+   const chosen=[...new Set(candidates.map(x=>x.text))].slice(0,8);
    $('assignmentRaw').value=fullText;
    $('assignmentStops').value=chosen.join('\n');
    $('assignmentParts').value='';
    $('scanProgress').textContent=chosen.length
     ?'Odczyt zakończony. Proponowane adresy dostawy: '+chosen.length+'. Sprawdź właściwy adres i popraw go przed ułożeniem trasy.'
-    :'Nie udało się pewnie rozpoznać adresu. Tekst OCR jest niżej — skopiuj adres dostawy do pola „Adres dostaw”.';
+    :'Nie udało się automatycznie wybrać adresu. Pełny tekst jest niżej — wpisz lub wklej adres dostawy. Możesz też wybrać zdjęcie w lepszej jakości.';
    status('Skan dokumentu gotowy.');$('scanResult').scrollIntoView({behavior:'smooth',block:'nearest'});
   }catch(e){$('scanProgress').textContent=e.message||'Błąd odczytu tekstu.';status('Obraz zeskanowany, ale OCR nie powiódł się.')}
   finally{processing=false}
