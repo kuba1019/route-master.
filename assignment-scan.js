@@ -43,9 +43,10 @@
    document.getElementById('stops').innerHTML='';
    stops.forEach(address=>{const row=document.createElement('div'),input=document.createElement('input'),remove=document.createElement('button');row.className='stop';input.placeholder='Adres klienta';input.value=address;remove.className='remove';remove.textContent='×';remove.onclick=()=>row.remove();row.append(input,remove);document.getElementById('stops').append(row)});
    if(typeof window.ROUTE_MASTER_PLAN!=='function')throw new Error('Planer nie jest jeszcze gotowy. Odśwież stronę.');
-   await window.ROUTE_MASTER_PLAN();
+   const planOk=await window.ROUTE_MASTER_PLAN();
+   if(planOk!==true)throw new Error('Planowanie nie powiodło się. Popraw adresy i spróbuj ponownie.');
    const planned=window.ROUTE_MASTER_CURRENT;
-   if(!planned?.all?.length||!planned.route)throw new Error('Nie udało się wyznaczyć trasy. Sprawdź adresy i spróbuj ponownie.');
+   if(!planned?.all?.length||!planned.route)throw new Error('Brak świeżego wyniku planowania. Trasa nie została zapisana.');
    const optimized=planned.all.slice(1,-1).map(p=>p.name);
    const response=await fetch(API+'/api/routes',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({name:'Asygnata — '+date,start_address:planned.all[0].name,end_address:planned.all[planned.all.length-1].name===planned.all[0].name?null:planned.all[planned.all.length-1].name,stops:optimized,service_date:date,manifest,assignment_text:rawText})});
    let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||'Trasa została obliczona, ale nie udało się zapisać jej na koncie.');
