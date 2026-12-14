@@ -7,7 +7,7 @@ self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET'||url.origin!==self.location.origin)return;
  // Aktualizacje skanera i pozostałych modułów aplikacji pobieraj najpierw z sieci.
  // Stary cache PWA nie może blokować poprawek aparatu po wdrożeniu.
- if(/\\.(?:js|css)$/.test(url.pathname)){
+ if(url.pathname.endsWith('.js')||url.pathname.endsWith('.css')){
   event.respondWith(fetch(event.request).then(response=>{
    if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy))}
    return response;
