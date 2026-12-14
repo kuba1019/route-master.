@@ -75,4 +75,92 @@ $('clear').onclick=()=>{ $('start').value='';$('end').value='';$('stops').innerH
  render();
 })();
 </script>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const API='https://route-master-api.onrender.com';
+ const $=id=>document.getElementById(id);
+ const tokenKey='rm_access_token',userKey='rm_user';
+ let token=localStorage.getItem(tokenKey)||'',currentUser=null,serverRoutes=[];
+ const style=document.createElement('style');
+ style.textContent=`
+ .account-btn{margin-left:8px;background:#fff;color:#155eef;border:0;border-radius:10px;padding:11px 13px;font-weight:750;white-space:nowrap}
+ .auth-shade{position:fixed;inset:0;background:#10213b88;z-index:1000;display:grid;place-items:center;padding:16px}
+ .auth-card{width:min(100%,420px);background:#fff;border-radius:18px;padding:22px;box-shadow:0 20px 70px #0003}
+ .auth-card h2{margin:0 0 7px}.auth-card label{display:block;font-size:12px;font-weight:700;color:#5b6880;margin:13px 0 6px}
+ .auth-card input{width:100%}.auth-actions{display:flex;gap:8px;margin-top:16px}.auth-actions button{flex:1}
+ .account-line{font-size:12px;color:#dce8ff;margin-top:5px}
+ @media(max-width:520px){.top .brand{flex-wrap:wrap}.account-btn{margin-left:0}.auth-card{padding:18px}}
+ `;
+ document.head.append(style);
+ const account=document.createElement('button');account.className='account-btn';account.textContent='Konto / logowanie';
+ document.querySelector('.top .brand').append(account);
+ const accountLine=document.createElement('div');accountLine.className='account-line';document.querySelector('.top').append(accountLine);
+ const shade=document.createElement('div');shade.className='auth-shade';shade.hidden=true;
+ shade.innerHTML='<section class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle"><h2 id="authTitle">Konto ROUTE MASTER</h2><p class="muted" id="authInfo">Zaloguj się lub utwórz konto kierowcy.</p><label for="authName">IMIĘ I NAZWISKO (tylko rejestracja)</label><input id="authName" autocomplete="name" placeholder="Jan Kowalski"><label for="authEmail">E-MAIL</label><input id="authEmail" type="email" autocomplete="email" placeholder="adres@email.pl"><label for="authPassword">HASŁO</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="Minimum 8 znaków"><div class="auth-actions"><button class="primary" id="authSubmit">Zaloguj</button><button class="secondary" id="authRegister">Utwórz konto</button></div><div class="status" id="authStatus"></div><button class="secondary" id="authClose" style="width:100%;margin-top:8px">Zamknij</button></section>';
+ document.body.append(shade);
+ function showAuth(){shade.hidden=false;$('authStatus').textContent='';$('authName').hidden=true;$('authName').previousElementSibling.hidden=true}
+ function hideAuth(){shade.hidden=true}
+ account.onclick=()=>{if(currentUser){if(confirm('Wylogować konto '+currentUser.email+'?')){token='';currentUser=null;serverRoutes=[];localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);updateAccount();renderServerRoutes()}}else showAuth()};
+ $('authClose').onclick=hideAuth;
+ shade.addEventListener('click',e=>{if(e.target===shade)hideAuth()});
+ function updateAccount(){
+  account.textContent=currentUser?'Wyloguj':'Konto / logowanie';
+  accountLine.textContent=currentUser?'Zalogowano: '+currentUser.full_name+' · '+currentUser.role:'Zapis tras na koncie wymaga logowania.';
+ }
+ async function request(path,options={}){
+  const headers={'Content-Type':'application/json',...(options.headers||{})};
+  if(token)headers.Authorization='Bearer '+token;
+  const response=await fetch(API+path,{...options,headers});
+  let data={};try{data=await response.json()}catch{}
+  if(!response.ok)throw new Error(data.error||'Błąd połączenia z serwerem ('+response.status+').');
+  return data;
+ }
+ async function loadRoutes(){
+  if(!token){serverRoutes=[];renderServerRoutes();return}
+  try{serverRoutes=await request('/api/routes');renderServerRoutes()}
+  catch(e){if(/logowanie|token|autoryz/i.test(e.message)){token='';currentUser=null;localStorage.removeItem(tokenKey);updateAccount()}$('status').textContent='Nie udało się pobrać tras z konta: '+e.message}
+ }
+ function renderServerRoutes(){
+  const host=$('savedRoutes');if(!host)return;host.innerHTML='';
+  if(!currentUser){host.textContent='Zaloguj się, aby zapisywać trasy na koncie i synchronizować je między urządzeniami.';return}
+  if(!serverRoutes.length){host.textContent='Na koncie nie ma jeszcze zapisanych tras.';return}
+  serverRoutes.forEach(route=>{
+   const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #edf1f7';
+   const label=document.createElement('span');label.style.cssText='font-size:13px;color:#243653;flex:1';label.textContent=route.name+' · '+(Array.isArray(route.stops)?route.stops.length:0)+' przyst.';
+   const load=document.createElement('button');load.className='secondary';load.textContent='Wczytaj';load.onclick=()=>{const r=route; $('start').value=r.start_address||'';$('end').value=r.end_address||'';$('stops').innerHTML='';(Array.isArray(r.stops)&&r.stops.length?r.stops:['']).forEach(s=>add(typeof s==='string'?s:(s.address||s.name||'')));$('status').textContent='Wczytano trasę z konta: '+r.name};
+   const del=document.createElement('button');del.className='remove';del.textContent='×';del.title='Usuń trasę z konta';del.onclick=async()=>{if(!confirm('Usunąć trasę „'+route.name+'” z konta?'))return;try{await request('/api/routes/'+route.id,{method:'DELETE'});serverRoutes=serverRoutes.filter(x=>x.id!==route.id);renderServerRoutes()}catch(e){$('status').textContent=e.message}};
+   row.append(label,load,del);host.append(row);
+  });
+ }
+ async function authenticate(mode){
+  const status=$('authStatus');status.textContent='Łączenie z serwerem…';
+  $('authSubmit').disabled=true;$('authRegister').disabled=true;
+  try{
+   const body={email:$('authEmail').value.trim(),password:$('authPassword').value};
+   if(mode==='register')body.fullName=$('authName').value.trim();
+   const data=await request('/api/auth/'+mode,{method:'POST',body:JSON.stringify(body)});
+   token=data.token;currentUser=data.user;localStorage.setItem(tokenKey,token);localStorage.setItem(userKey,JSON.stringify(currentUser));
+   updateAccount();hideAuth();await loadRoutes();$('status').textContent='Zalogowano. Trasy będą zapisywane na Twoim koncie.';
+  }catch(e){status.textContent=e.message}
+  finally{$('authSubmit').disabled=false;$('authRegister').disabled=false}
+ }
+ $('authSubmit').onclick=()=>authenticate('login');
+ $('authRegister').onclick=()=>{if($('authName').hidden){$('authName').hidden=false;$('authName').previousElementSibling.hidden=false;$('authInfo').textContent='Utwórz konto kierowcy. Hasło musi mieć co najmniej 8 znaków.';$('authSubmit').textContent='Zaloguj';$('authRegister').textContent='Potwierdź rejestrację';$('authRegister').onclick=()=>authenticate('register')}else authenticate('register')};
+ // Replace the local-only save button so one click cannot trigger two competing save handlers.
+ const oldSave=$('saveRoute');if(oldSave){const fresh=oldSave.cloneNode(true);oldSave.replaceWith(fresh);fresh.addEventListener('click',async()=>{
+  if(!currentUser){$('status').textContent='Zaloguj się przez przycisk „Konto / logowanie”, aby zapisać trasę na serwerze.';showAuth();return}
+  const stops=[...document.querySelectorAll('#stops input')].map(x=>x.value.trim()).filter(Boolean),start=$('start').value.trim();
+  if(!start||!stops.length){$('status').textContent='Wpisz adres startowy i przynajmniej jednego klienta.';return}
+  fresh.disabled=true;
+  try{const saved=await request('/api/routes',{method:'POST',body:JSON.stringify({name:$('routeName').value.trim()||'Trasa bez nazwy',start_address:start,end_address:$('end').value.trim()||null,stops})});serverRoutes.unshift(saved);renderServerRoutes();$('status').textContent='Trasa zapisana na koncie. Jest dostępna po zalogowaniu na innym urządzeniu.'}
+  catch(e){$('status').textContent='Nie udało się zapisać trasy: '+e.message}
+  finally{fresh.disabled=false}
+ })};
+ try{
+  if(token){currentUser=await request('/api/me');updateAccount();await loadRoutes()}
+  else{try{const u=JSON.parse(localStorage.getItem(userKey)||'null');if(u)currentUser=null}catch{}updateAccount();renderServerRoutes()}
+ }catch(e){token='';currentUser=null;localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);updateAccount();renderServerRoutes()}
+});
+</script>
 </body></html>
