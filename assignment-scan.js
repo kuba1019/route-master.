@@ -70,13 +70,84 @@
    status(message);$('scanProgress').textContent=message;
   }
  }
- function detect(){if(!stream||processing||!window.cv||video.readyState<2)return;let src=null,gray=null,blur=null,edges=null,contours=null,hierarchy=null;try{gctx.drawImage(video,0,0,guide.width,guide.height);src=cv.imread(guide);gray=new cv.Mat();blur=new cv.Mat();edges=new cv.Mat();contours=new cv.MatVector();hierarchy=new cv.Mat();cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,65,180);cv.findContours(edges,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);let best=null,bestArea=0;for(let i=0;i<contours.size();i++){const c=contours.get(i),peri=cv.arcLength(c,true),approx=new cv.Mat();cv.approxPolyDP(c,approx,.025*peri,true);const area=Math.abs(cv.contourArea(approx));if(approx.rows===4&&area>guide.width*guide.height*.16&&area>bestArea){bestArea=area;best=[];best=quadPoints(approx)}approx.delete();c.delete()}if(best){best=sortCorners(best);drawGuide(best);if(lastQuad&&quadClose(best,lastQuad))stable++;else stable=0;lastQuad=best;if(stable>=5){status('Dokument wykryty. Automatyczne skanowanie…');capture(best)}}else{gctx.clearRect(0,0,guide.width,guide.height);stable=0;lastQuad=null;status('Szukam krawędzi kartki… ustaw asygnatę na kontrastowym tle.')}}catch(e){status('Wykrywanie dokumentu: '+e.message)}finally{[src,gray,blur,edges,contours,hierarchy].forEach(m=>{if(m)m.delete()})}}
+ function detect(){
+  if(!stream||processing||!window.cv||video.readyState<2)return;
+  let src=null,gray=null,blur=null,edges=null,adaptive=null,contours=null,hierarchy=null,kernel=null;
+  try{
+   gctx.drawImage(video,0,0,guide.width,guide.height);
+   src=cv.imread(guide);gray=new cv.Mat();blur=new cv.Mat();edges=new cv.Mat();adaptive=new cv.Mat();contours=new cv.MatVector();hierarchy=new cv.Mat();
+   cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
+   cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
+   cv.Canny(blur,edges,35,125);
+   cv.adaptiveThreshold(blur,adaptive,255,cv.ADAPTIVE_THRESH_GAUSSIAN_C,cv.THRESH_BINARY,31,9);
+   kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5));
+   cv.morphologyEx(adaptive,adaptive,cv.MORPH_CLOSE,kernel);
+   let best=null,bestArea=0;
+   for(const mask of [edges,adaptive]){
+    const found=new cv.MatVector(),h=new cv.Mat();
+    cv.findContours(mask,found,h,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
+    for(let i=0;i<found.size();i++){
+     const c=found.get(i),peri=cv.arcLength(c,true),approx=new cv.Mat();
+     cv.approxPolyDP(c,approx,.018*peri,true);
+     const area=Math.abs(cv.contourArea(approx));
+     if(approx.rows===4&&area>guide.width*guide.height*.075&&area>bestArea&&cv.isContourConvex(approx)){
+      bestArea=area;best=quadPoints(approx);
+     }
+     approx.delete();c.delete();
+    }
+    found.delete();h.delete();
+   }
+   if(best){
+    best=sortCorners(best);drawGuide(best);
+    if(lastQuad&&quadClose(best,lastQuad))stable++;else stable=0;
+    lastQuad=best;
+    if(stable>=3){status('Wykryto asygnatę. Skanuję i prostuję dokument…');capture(best)}
+   }else{
+    gctx.clearRect(0,0,guide.width,guide.height);stable=0;lastQuad=null;
+    status('Szukam obrysu kartki… połóż jedną asygnatę płasko na ciemnym tle i pokaż wszystkie cztery rogi.');
+   }
+  }catch(e){status('Wykrywanie dokumentu: '+(e.message||'błąd analizy obrazu'))}
+  finally{[src,gray,blur,edges,adaptive,contours,hierarchy,kernel].forEach(m=>{if(m)m.delete()})}
+ }
  function quadPoints(mat){const data=mat.data32S;if(!data||data.length<8)throw new Error('Nieprawidłowy wynik wykrywania krawędzi kartki.');return Array.from({length:4},(_,i)=>({x:data[i*2],y:data[i*2+1]}))}
  function sortCorners(p){const sum=p.map(a=>a.x+a.y),diff=p.map(a=>a.x-a.y);return[p[sum.indexOf(Math.min(...sum))],p[diff.indexOf(Math.max(...diff))],p[sum.indexOf(Math.max(...sum))],p[diff.indexOf(Math.min(...diff))]]}
  function quadClose(a,b){return a.every((p,i)=>Math.hypot(p.x-b[i].x,p.y-b[i].y)<guide.width*.025)}
  function drawGuide(p){gctx.clearRect(0,0,guide.width,guide.height);gctx.strokeStyle='#32e69a';gctx.lineWidth=Math.max(4,guide.width*.004);gctx.beginPath();p.forEach((v,i)=>i?gctx.lineTo(v.x,v.y):gctx.moveTo(v.x,v.y));gctx.closePath();gctx.stroke()}
  function capture(points){if(processing)return;processing=true;if(scanTimer){clearInterval(scanTimer);scanTimer=null}$('manualScan').disabled=true;$('stopScanner').disabled=true;status('Prostowanie skanu dokumentu…');try{const cv=window.cv;const width=Math.round(Math.max(Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y),Math.hypot(points[2].x-points[3].x,points[2].y-points[3].y)));const height=Math.round(Math.max(Math.hypot(points[3].x-points[0].x,points[3].y-points[0].y),Math.hypot(points[2].x-points[1].x,points[2].y-points[1].y)));if(width<250||height<250)throw new Error('Kartka jest za mała w kadrze. Przybliż telefon.');const input=cv.imread(guide),srcPts=cv.matFromArray(4,1,cv.CV_32FC2,points.flatMap(p=>[p.x,p.y])),dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,width-1,0,width-1,height-1,0,height-1]),matrix=cv.getPerspectiveTransform(srcPts,dstPts),output=new cv.Mat();cv.warpPerspective(input,output,matrix,new cv.Size(width,height),cv.INTER_CUBIC,cv.BORDER_REPLICATE);const canvas=$('scannedDocument');canvas.width=width;canvas.height=height;cv.imshow(canvas,output);input.delete();srcPts.delete();dstPts.delete();matrix.delete();output.delete();$('scanResult').hidden=false;stop();status('Skan wykonany. Rozpoznaję tekst…');ocr(canvas)}catch(e){processing=false;stop();status(e.message||'Nie udało się zeskanować dokumentu. Spróbuj ponownie.');$('startScanner').disabled=false}}
- async function ocr(canvas){try{$('scanProgress').textContent='Odczytywanie tekstu ze skanu…';if(!window.Tesseract){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('Nie udało się załadować OCR.'));document.head.append(s)})}const result=await Tesseract.recognize(canvas,'pol',{logger:m=>{if(m.status==='recognizing text')$('scanProgress').textContent='Odczytywanie tekstu: '+Math.round((m.progress||0)*100)+'%'}});const raw=(result.data.text||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);const addressRe=/\d{2}-\d{3}|\b(ul\.?|aleja|al\.?|plac|pl\.?|os\.?|osiedle|rondo|droga|szosa)\b|\b\p{L}[\p{L}-]{2,}\s+\d+[a-zA-Z]?(?:\/\d+)?\b/iu;const candidates=raw.filter(line=>addressRe.test(line));const cleaned=(candidates.length?candidates:raw).filter(line=>line.length>5&&!/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona)\b/i.test(line));$('assignmentRaw').value=result.data.text||'';$('assignmentStops').value=[...new Set(cleaned)].join('\n');$('assignmentParts').value=raw.filter(line=>line.length>2&&!/^(data|kierowca|asygnata|nr\s*zlecenia|lp\.?|strona|klient|adres|ilość|ilosc|szt\.?|towar|nazwa|indeks|symbol)\b/i.test(line)).map(line=>' | '+line+' |  | ').join('\n');$('scanProgress').textContent='Skan odczytany: '+cleaned.length+' możliwych adresów i '+raw.length+' wierszy tekstu. Zweryfikuj dane przed ułożeniem trasy.';status('Skan dokumentu gotowy.');$('scanResult').scrollIntoView({behavior:'smooth',block:'nearest'})}catch(e){$('scanProgress').textContent=e.message||'Błąd odczytu tekstu.';status('Skan zapisany lokalnie, ale OCR nie powiódł się.')}finally{processing=false}}
+ async function ocr(canvas){
+  try{
+   $('scanProgress').textContent='Poprawiam kontrast i odczytuję polski tekst…';
+   if(!window.Tesseract){
+    await new Promise((resolve,reject)=>{
+     const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+     s.onload=resolve;s.onerror=()=>reject(new Error('Nie udało się załadować silnika OCR.'));document.head.append(s);
+    });
+   }
+   const prepared=document.createElement('canvas'),scale=Math.max(2,Math.min(3,2400/Math.max(canvas.width,canvas.height)));
+   prepared.width=Math.round(canvas.width*scale);prepared.height=Math.round(canvas.height*scale);
+   const pctx=prepared.getContext('2d',{willReadFrequently:true});
+   pctx.imageSmoothingEnabled=true;pctx.imageSmoothingQuality='high';pctx.drawImage(canvas,0,0,prepared.width,prepared.height);
+   const image=pctx.getImageData(0,0,prepared.width,prepared.height),px=image.data;
+   let min=255,max=0;
+   for(let i=0;i<px.length;i+=4){const v=.299*px[i]+.587*px[i+1]+.114*px[i+2];if(v<min)min=v;if(v>max)max=v;px[i]=px[i+1]=px[i+2]=v}
+   const range=Math.max(45,max-min);
+   for(let i=0;i<px.length;i+=4){const v=Math.max(0,Math.min(255,(px[i]-min)*255/range));px[i]=px[i+1]=px[i+2]=v}
+   pctx.putImageData(image,0,0);
+   const result=await Tesseract.recognize(prepared,'pol',{
+    logger:m=>{if(m.status==='recognizing text')$('scanProgress').textContent='Odczytywanie tekstu: '+Math.round((m.progress||0)*100)+'%'}
+   });
+   const raw=(result.data.text||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+   const addressRe=/\d{2}-\d{3}|\b(ul\\.?|aleja|al\\.?|plac|pl\\.?|os\\.?|osiedle|rondo|droga|szosa)\\b|\\b\\p{L}[\\p{L}-]{2,}\\s+\\d+[a-zA-Z]?(?:\\/\\d+)?\\b/iu;
+   const candidates=raw.filter(line=>addressRe.test(line));
+   const cleaned=[...new Set((candidates.length?candidates:raw).filter(line=>line.length>3&&!/^(data|kierowca|asygnata|nr\\s*zlecenia|lp\\.?|strona)\\b/i.test(line)))];
+   $('assignmentRaw').value=result.data.text||'';
+   $('assignmentStops').value=cleaned.join('\\n');
+   $('assignmentParts').value=raw.filter(line=>line.length>2&&!/^(data|kierowca|asygnata|nr\\s*zlecenia|lp\\.?|strona|klient|adres|ilość|ilosc|szt\\.?|towar|nazwa|indeks|symbol)\\b/i.test(line)).map(line=>' | '+line+' |  | ').join('\\n');
+   $('scanProgress').textContent='OCR zakończony. Rozpoznano '+raw.length+' wierszy tekstu. Zweryfikuj dane — słabe lub niewyraźne pozycje mogą wymagać poprawienia.';
+   status('Skan dokumentu gotowy.');$('scanResult').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }catch(e){$('scanProgress').textContent=e.message||'Błąd odczytu tekstu.';status('Obraz zeskanowany, ale OCR nie powiódł się.')}
+  finally{processing=false}
+ }
  $('startScanner').onclick=start;$('stopScanner').onclick=()=>{stop();status('Skaner zatrzymany.')};function fallbackCapture(){
   try{
    gctx.drawImage(video,0,0,guide.width,guide.height);
